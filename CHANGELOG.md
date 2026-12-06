@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.1.0 (2026-12-06)
+
+### 🎯 Core
+
+- ✨ **Multi-address binding**: Accept either a single listen address string or a list of addresses in `rpc.listen`, serve all RPC listeners concurrently, add `Config.Listeners()`, and dial configured addresses in order in `Config.Dialer()`. See [PR #146](https://github.com/roadrunner-server/rpc/pull/146) and [roadrunner#2448](https://github.com/roadrunner-server/roadrunner/issues/2448).
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/tcplisten` to `v1.7.0`.
+
 ## 6.0.1 (2026-12-01)
 
 ### 🎯 Core
