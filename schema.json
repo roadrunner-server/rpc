@@ -7,12 +7,28 @@
   "additionalProperties": false,
   "properties": {
     "listen": {
-      "description": "The address and port for the RPC server to bind to. Should contain protocol definition (i.e. `tcp://` or `unix://`).",
-      "type": "string",
+      "description": "One or more RPC listen addresses with a protocol prefix (tcp:// or unix://). Defaults to tcp://127.0.0.1:6001 when omitted or empty.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
       "default": "tcp://127.0.0.1:6001",
-      "minLength": 1,
       "examples": [
-        "tcp://127.0.0.1:6001"
+        "tcp://127.0.0.1:6001",
+        [
+          "tcp://127.0.0.1:6001",
+          "unix:///var/run/rr-rpc.sock"
+        ]
       ]
     },
     "unix_socket": {

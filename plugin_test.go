@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/roadrunner-server/tcplisten"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,7 +19,7 @@ func (c jsonConfig) Unmarshal(out any) error {
 	return nil
 }
 func (c jsonConfig) UnmarshalKey(_ string, out any) error {
-	*out.(*Config) = Config{Listen: "tcp://127.0.0.1:6001"}
+	*out.(*Config) = Config{Listen: tcplisten.NewAddresses("tcp://127.0.0.1:6001")}
 	return nil
 }
 func (c jsonConfig) NamedLogger(string) *slog.Logger {

@@ -3,9 +3,11 @@ package rpc
 import (
 	"context"
 	"encoding/json/v2"
+	stderr "errors"
 	"log/slog"
 	"net"
 	"net/rpc"
+	"sync"
 	"sync/atomic"
 
 	"github.com/roadrunner-server/endure/v2/dep"
@@ -23,8 +25,9 @@ type Plugin struct {
 	rpc *rpc.Server
 	// set of the plugins, which are implement RPCer interface and can be plugged into the RR via RPC
 	plugins   map[string]RPCer
-	listener  net.Listener
-	closed    atomic.Uint32
+	mu        sync.Mutex
+	listeners []net.Listener
+	closed    atomic.Bool
 	rrVersion string
 
 	// whole configuration
@@ -75,7 +78,7 @@ func (s *Plugin) Init(cfg Configurer, log Logger) error {
 	s.log = log.NamedLogger(PluginName)
 
 	// set up state
-	s.closed.Store(0)
+	s.closed.Store(false)
 
 	// validate config
 	err = s.cfg.Valid()
@@ -130,30 +133,42 @@ func (s *Plugin) Serve() chan error {
 		return errCh
 	}
 
-	s.listener, err = s.cfg.Listener()
+	listeners, err := s.cfg.Listeners()
 	if err != nil {
 		errCh <- errors.E(op, err)
 		return errCh
 	}
 
+	s.mu.Lock()
+	if s.closed.Load() {
+		s.mu.Unlock()
+		for _, l := range listeners {
+			_ = l.Close()
+		}
+		return errCh
+	}
+	s.listeners = listeners
+	s.mu.Unlock()
+
 	s.log.Debug("plugin was started", "address", s.cfg.Listen, "list of the plugins with RPC methods:", plugins)
 
-	go func() {
-		for {
-			conn, errA := s.listener.Accept()
-			if errA != nil {
-				if s.closed.Load() == 1 {
-					// just continue, this is not a critical issue, we just called Stop
-					return
+	for _, l := range listeners {
+		go func() {
+			for {
+				conn, errA := l.Accept()
+				if errA != nil {
+					if s.closed.Load() || stderr.Is(errA, net.ErrClosed) {
+						return
+					}
+
+					s.log.Error("failed to accept the connection", "error", errA)
+					continue
 				}
 
-				s.log.Error("failed to accept the connection", "error", errA)
-				continue
+				go s.rpc.ServeCodec(goridgeRpc.NewCodec(conn))
 			}
-
-			go s.rpc.ServeCodec(goridgeRpc.NewCodec(conn))
-		}
-	}()
+		}()
+	}
 
 	return errCh
 }
@@ -162,18 +177,20 @@ func (s *Plugin) Serve() chan error {
 func (s *Plugin) Stop(context.Context) error {
 	const op = errors.Op("rpc_plugin_stop")
 	// store closed state
-	s.closed.Store(1)
-	// Serve may have returned early (e.g. listener creation or Register
-	// failed), or Stop may be called before Serve ran, leaving the listener
-	// unset. Guard against a nil-listener panic and treat it as stopped.
-	if s.listener == nil {
-		return nil
+	s.closed.Store(true)
+
+	s.mu.Lock()
+	listeners := s.listeners
+	s.listeners = nil
+	s.mu.Unlock()
+
+	var errs []error
+	for _, l := range listeners {
+		if err := l.Close(); err != nil && !stderr.Is(err, net.ErrClosed) {
+			errs = append(errs, errors.E(op, err))
+		}
 	}
-	err := s.listener.Close()
-	if err != nil {
-		return errors.E(op, err)
-	}
-	return nil
+	return stderr.Join(errs...)
 }
 
 func (s *Plugin) Weight() uint {

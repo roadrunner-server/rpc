@@ -12,15 +12,15 @@ import (
 
 // Config defines RPC service config.
 type Config struct {
-	// Listen - address string (tcp://host:port or unix://file.sock).
-	Listen     string                       `mapstructure:"listen"`
+	// Listen configures one or more RPC listen addresses (tcp://host:port or unix://file.sock).
+	Listen     tcplisten.Addresses          `mapstructure:"listen"`
 	UnixSocket *tcplisten.UnixSocketOptions `mapstructure:"unix_socket"`
 }
 
 // InitDefaults allows init blank config with a pre-defined set of default values.
 func (c *Config) InitDefaults() {
-	if c.Listen == "" {
-		c.Listen = "tcp://127.0.0.1:6001"
+	if c.Listen.IsEmpty() {
+		c.Listen = tcplisten.NewAddresses("tcp://127.0.0.1:6001")
 	}
 }
 
@@ -42,27 +42,50 @@ func parseDSN(listen string) (dsn, error) {
 
 // Valid returns nil if config is valid.
 func (c *Config) Valid() error {
-	_, err := parseDSN(c.Listen)
-	if err != nil {
+	if err := tcplisten.ValidateAddresses(c.Listen.Slice()); err != nil {
 		return err
 	}
-	if err = c.UnixSocket.Validate(c.Listen); err != nil {
+	for _, addr := range c.Listen.Slice() {
+		if _, err := parseDSN(addr); err != nil {
+			return err
+		}
+	}
+	if err := c.UnixSocket.ValidateAddresses(c.Listen.Slice()); err != nil {
 		return fmt.Errorf("rpc.unix_socket: %w", err)
 	}
 	return nil
 }
 
-// Listener creates new rpc socket Listener.
-func (c *Config) Listener() (net.Listener, error) {
-	return tcplisten.CreateListenerWithOptions(c.Listen, c.UnixSocket)
+// Listeners creates listeners for every configured RPC address.
+func (c *Config) Listeners() ([]net.Listener, error) {
+	return tcplisten.CreateListenersWithOptions(c.Listen.Slice(), c.UnixSocket)
 }
 
-// Dialer creates rpc socket Dialer.
+// Listener creates a listener for the first configured RPC address.
+func (c *Config) Listener() (net.Listener, error) {
+	return tcplisten.CreateListenerWithOptions(c.Listen.First(), c.UnixSocket)
+}
+
+// Dialer connects to the first reachable configured RPC listen address.
 func (c *Config) Dialer() (net.Conn, error) {
-	parsed, err := parseDSN(c.Listen)
-	if err != nil {
-		return nil, err
+	addrs := c.Listen.Slice()
+	if len(addrs) == 0 {
+		return nil, errors.New("invalid socket DSN (tcp://:6001, unix://file.sock)")
 	}
+
+	var errs []error
 	var d net.Dialer
-	return d.DialContext(context.Background(), parsed.scheme, parsed.addr)
+	for _, addr := range addrs {
+		parsed, err := parseDSN(addr)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		conn, err := d.DialContext(context.Background(), parsed.scheme, parsed.addr)
+		if err == nil {
+			return conn, nil
+		}
+		errs = append(errs, err)
+	}
+	return nil, errors.Join(errs...)
 }

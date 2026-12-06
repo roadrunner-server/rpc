@@ -3,11 +3,13 @@ package rpc
 import (
 	"testing"
 
+	"github.com/roadrunner-server/tcplisten"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConfig_Listener(t *testing.T) {
-	cfg := &Config{Listen: "tcp://:18001"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("tcp://:18001")}
 
 	ln, err := cfg.Listener()
 	assert.NoError(t, err)
@@ -24,7 +26,7 @@ func TestConfig_Listener(t *testing.T) {
 }
 
 func TestConfig_Listener2(t *testing.T) {
-	cfg := &Config{Listen: ":18001"}
+	cfg := &Config{Listen: tcplisten.NewAddresses(":18001")}
 
 	ln, err := cfg.Listener()
 	assert.NoError(t, err)
@@ -41,7 +43,7 @@ func TestConfig_Listener2(t *testing.T) {
 }
 
 func TestConfig_ListenerIPV6(t *testing.T) {
-	cfg := &Config{Listen: "tcp://[::]:18001"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("tcp://[::]:18001")}
 
 	ln, err := cfg.Listener()
 	assert.NoError(t, err)
@@ -58,7 +60,7 @@ func TestConfig_ListenerIPV6(t *testing.T) {
 }
 
 func TestConfig_ListenerUnix(t *testing.T) {
-	cfg := &Config{Listen: "unix://file.sock"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("unix://file.sock")}
 
 	ln, err := cfg.Listener()
 	assert.NoError(t, err)
@@ -75,14 +77,14 @@ func TestConfig_ListenerUnix(t *testing.T) {
 }
 
 func Test_Config_Error(t *testing.T) {
-	cfg := &Config{Listen: "uni:unix.sock"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("uni:unix.sock")}
 	ln, err := cfg.Listener()
 	assert.Nil(t, ln)
 	assert.Error(t, err)
 }
 
 func Test_Config_ErrorMethod(t *testing.T) {
-	cfg := &Config{Listen: "xinu://unix.sock"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("xinu://unix.sock")}
 
 	ln, err := cfg.Listener()
 	assert.Nil(t, ln)
@@ -90,7 +92,7 @@ func Test_Config_ErrorMethod(t *testing.T) {
 }
 
 func TestConfig_Dialer(t *testing.T) {
-	cfg := &Config{Listen: "tcp://:18001"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("tcp://:18001")}
 
 	ln, _ := cfg.Listener()
 	defer func() {
@@ -115,7 +117,7 @@ func TestConfig_Dialer(t *testing.T) {
 }
 
 func TestConfig_DialerUnix(t *testing.T) {
-	cfg := &Config{Listen: "unix://file.sock"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("unix://file.sock")}
 
 	ln, _ := cfg.Listener()
 	defer func() {
@@ -140,7 +142,7 @@ func TestConfig_DialerUnix(t *testing.T) {
 }
 
 func Test_Config_DialerError(t *testing.T) {
-	cfg := &Config{Listen: "uni:unix.sock"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("uni:unix.sock")}
 	ln, err := cfg.Dialer()
 	assert.Nil(t, ln)
 	assert.Error(t, err)
@@ -148,7 +150,7 @@ func Test_Config_DialerError(t *testing.T) {
 }
 
 func Test_Config_DialerErrorMethod(t *testing.T) {
-	cfg := &Config{Listen: "xinu://unix.sock"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("xinu://unix.sock")}
 
 	ln, err := cfg.Dialer()
 	assert.Nil(t, ln)
@@ -157,7 +159,7 @@ func Test_Config_DialerErrorMethod(t *testing.T) {
 
 func Test_Config_MultipleSeparators(t *testing.T) {
 	// A DSN with more than one "://" must be rejected by both Valid and Dialer.
-	cfg := &Config{Listen: "tcp://host://6001"}
+	cfg := &Config{Listen: tcplisten.NewAddresses("tcp://host://6001")}
 
 	assert.Error(t, cfg.Valid())
 
@@ -170,7 +172,7 @@ func Test_Config_MultipleSeparators(t *testing.T) {
 func Test_Config_Defaults(t *testing.T) {
 	c := &Config{}
 	c.InitDefaults()
-	assert.Equal(t, "tcp://127.0.0.1:6001", c.Listen)
+	assert.Equal(t, tcplisten.NewAddresses("tcp://127.0.0.1:6001"), c.Listen)
 }
 
 func TestParseDSN(t *testing.T) {
@@ -208,9 +210,36 @@ func TestParseDSN(t *testing.T) {
 func TestInitDefaults(t *testing.T) {
 	blank := &Config{}
 	blank.InitDefaults()
-	assert.Equal(t, "tcp://127.0.0.1:6001", blank.Listen)
+	assert.Equal(t, tcplisten.NewAddresses("tcp://127.0.0.1:6001"), blank.Listen)
 
-	custom := &Config{Listen: "unix://custom.sock"}
+	custom := &Config{Listen: tcplisten.NewAddresses("unix://custom.sock")}
 	custom.InitDefaults()
-	assert.Equal(t, "unix://custom.sock", custom.Listen)
+	assert.Equal(t, tcplisten.NewAddresses("unix://custom.sock"), custom.Listen)
+}
+
+func TestConfig_MultiAddressListenersAndDialer(t *testing.T) {
+	closedLn, err := tcplisten.CreateListener("tcp://127.0.0.1:0")
+	require.NoError(t, err)
+	closedAddr := "tcp://" + closedLn.Addr().String()
+	require.NoError(t, closedLn.Close())
+
+	activeCfg := &Config{Listen: tcplisten.NewAddresses("tcp://127.0.0.1:0", "unix://"+t.TempDir()+"/rpc.sock")}
+	require.NoError(t, activeCfg.Valid())
+
+	listeners, err := activeCfg.Listeners()
+	require.NoError(t, err)
+	require.Len(t, listeners, 2)
+	t.Cleanup(func() {
+		for _, l := range listeners {
+			_ = l.Close()
+		}
+	})
+
+	dialCfg := &Config{Listen: tcplisten.NewAddresses(closedAddr, "tcp://"+listeners[0].Addr().String())}
+	conn, err := dialCfg.Dialer()
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+
+	dupCfg := &Config{Listen: tcplisten.NewAddresses("tcp://127.0.0.1:18002", "tcp://127.0.0.1:18002")}
+	require.ErrorContains(t, dupCfg.Valid(), "duplicate listen address")
 }
