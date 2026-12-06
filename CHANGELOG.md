@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.0](https://github.com/roadrunner-server/rpc/compare/v6.0.1...v6.1.0) (2026-12-06)
+
+
+### Features
+
+* support multiple listen addresses in rpc plugin ([#146](https://github.com/roadrunner-server/rpc/issues/146)) ([5549cbd](https://github.com/roadrunner-server/rpc/commit/5549cbddcf102b3782937c5c3d0d881228dbc682))
+
 ## 6.0.1 (2026-12-01)
 
 ### 🎯 Core
