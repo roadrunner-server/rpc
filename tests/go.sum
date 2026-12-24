@@ -20,8 +20,8 @@ github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsRe
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
 github.com/pelletier/go-toml/v2 v2.4.3 h1:GTRvJQutkOSftxIFD5xw9aepkYNuPWmVJpffdDPYVpY=
 github.com/pelletier/go-toml/v2 v2.4.3/go.mod h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY=
-github.com/roadrunner-server/config/v6 v6.0.1 h1:HczeufBhNe2P7XA7EZ1f9iFA5wpJ4fb8LbfEjOFXLAY=
-github.com/roadrunner-server/config/v6 v6.0.1/go.mod h1:FFS0xGaPdT3tkC9MvBjC7FLEb6zm9HEqoF1M3DVqc4E=
+github.com/roadrunner-server/config/v6 v6.0.2 h1:KUk9xscq+cEgNoRjT1Hadiv00G2ZAdoU2phONPSaCTk=
+github.com/roadrunner-server/config/v6 v6.0.2/go.mod h1:9H74Qxy/ivEYupKgLVOeFUFiMQL1fLXCEbecJapjDl8=
 github.com/roadrunner-server/endure/v2 v2.7.2 h1:3mcYntLfTQqR+HIr5aVZz5giM7lVr+5obYFOxZMddK0=
 github.com/roadrunner-server/endure/v2 v2.7.2/go.mod h1:SUaZ6oGvNMicVjMsMlYicPUJ9cQJ/QW0KBPObs1pOKs=
 github.com/roadrunner-server/errors v1.6.0 h1:0GJfuvv/gYnUckPyNHwDMsu+mGJKnI2yGav6tsSJABQ=
