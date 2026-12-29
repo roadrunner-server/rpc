@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.1.1 (2026-12-29)
+
+### 🎯 Core
+
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/endure/v2` to `v2.7.3`, `github.com/roadrunner-server/goridge/v4` to `v4.0.2`, and align Go toolchain settings.
+
 ## 6.1.0 (2026-12-06)
 
 ### 🎯 Core
