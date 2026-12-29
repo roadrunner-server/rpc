@@ -1,11 +1,10 @@
 # Changelog
 
-## [6.1.1](https://github.com/roadrunner-server/rpc/compare/v6.1.0...v6.1.1) (2026-12-29)
+## 6.1.1 (2026-12-29)
 
+### 🎯 Core
 
-### Miscellaneous Chores
-
-* **release:** prepare v6.1.1 release ([6107263](https://github.com/roadrunner-server/rpc/commit/61072636106419839fba1125d00b557359268f78))
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/endure/v2` to `v2.7.3`, `github.com/roadrunner-server/goridge/v4` to `v4.0.2`, and align Go toolchain settings.
 
 ## 6.1.0 (2026-12-06)
 
